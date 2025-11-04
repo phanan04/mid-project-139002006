@@ -1,0 +1,85 @@
+body {
+  font-family: "Segoe UI", sans-serif;
+  background: linear-gradient(to right, #74ebd5, #acb6e5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+  flex-direction: column;
+}
+
+.card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  padding: 20px;
+  text-align: center;
+  min-width: 300px;
+}
+
+input,
+select {
+  padding: 8px;
+  margin: 10px 0;
+  width: 100%;
+  font-size: 1em;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 1em;
+  margin-top: 10px;
+  transition: background 0.3s ease;
+}
+
+button:hover {
+  background-color: #0056b3;
+}
+
+.hidden {
+  display: none;
+}
+
+#info,
+#status {
+  margin: 8px 0;
+  font-weight: bold;
+  font-size: 1.1em;
+}
+
+#board {
+  display: grid;
+  gap: 1px;
+  justify-content: center;
+  margin: 15px auto;
+}
+
+.cell {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+  text-align: center;
+  line-height: 30px;
+  background-color: #f8f8f8;
+  border: 1px solid #ccc;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cell:hover {
+  background-color: #e6f7ff;
+}
+
+.cell.win {
+  background-color: #ffdd57 !important;
+  font-weight: bold;
+  color: #d9534f;
+}
