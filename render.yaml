@@ -3,8 +3,9 @@ services:
   - type: web
     name: caro-game-139002006
     runtime: node
-    buildCommand: cd source/server && npm install
-    startCommand: cd source/server && npm start
+    rootDir: source/server
+    buildCommand: npm install
+    startCommand: npm start
     envVars:
       - key: DB_HOST
         value: gateway01.ap-southeast-1.prod.aws.tidbcloud.com

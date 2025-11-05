@@ -14,7 +14,7 @@ app.use(express.static(path.join(__dirname, "..", "client")));
 
 // Store SSE connections by username
 const sseClients = new Map();
-let onlineCount = 0;
+const onlineUsers = new Set(); // Dùng Set để tránh trùng username
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
@@ -135,15 +135,21 @@ app.get("/notifications/:username", (req, res) => {
   // Send initial comment to establish connection
   res.write(": connected\n\n");
   
+  // Xóa kết nối cũ nếu user này đã connect trước đó
+  const oldConnection = sseClients.get(username);
+  if (oldConnection) {
+    oldConnection.end();
+  }
+  
   // Store client connection
   sseClients.set(username, res);
-  onlineCount++;
-  console.log(`SSE client connected: ${username}. Online: ${onlineCount}`);
+  onlineUsers.add(username); // Thêm vào Set (tự động loại trùng)
+  console.log(`SSE client connected: ${username}. Online: ${onlineUsers.size}`);
   
   // Broadcast online count to all users
   broadcastNotification({
     type: "online_count",
-    count: onlineCount,
+    count: onlineUsers.size,
     timestamp: new Date().toISOString()
   });
   
@@ -157,13 +163,13 @@ app.get("/notifications/:username", (req, res) => {
   // Handle client disconnect
   req.on("close", () => {
     sseClients.delete(username);
-    onlineCount--;
-    console.log(`SSE client disconnected: ${username}. Online: ${onlineCount}`);
+    onlineUsers.delete(username);
+    console.log(`SSE client disconnected: ${username}. Online: ${onlineUsers.size}`);
     
     // Broadcast online count to all users
     broadcastNotification({
       type: "online_count",
-      count: onlineCount,
+      count: onlineUsers.size,
       timestamp: new Date().toISOString()
     });
   });
