@@ -83,3 +83,146 @@ button:hover {
   font-weight: bold;
   color: #d9534f;
 }
+
+/* Lịch sử đấu */
+#historyList {
+  max-height: 400px;
+  overflow-y: auto;
+  margin: 15px 0;
+  text-align: left;
+}
+
+.history-item {
+  background: #f8f9fa;
+  border-left: 4px solid #007bff;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 4px;
+  font-size: 0.95em;
+}
+
+.history-item.win {
+  border-left-color: #28a745;
+  background: #d4edda;
+}
+
+.history-item.lose {
+  border-left-color: #dc3545;
+  background: #f8d7da;
+}
+
+.history-item.draw {
+  border-left-color: #ffc107;
+  background: #fff3cd;
+}
+
+.history-item strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.05em;
+}
+
+.history-item .time {
+  font-size: 0.85em;
+  color: #6c757d;
+  margin-top: 4px;
+}
+
+/* Notification Styles */
+#notificationContainer {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  max-width: 400px;
+}
+
+.notification {
+  display: flex;
+  align-items: center;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 15px;
+  margin-bottom: 10px;
+  animation: slideIn 0.3s ease-out;
+  border-left: 4px solid #007bff;
+}
+
+.notification-info {
+  border-left-color: #17a2b8;
+}
+
+.notification-game_start {
+  border-left-color: #28a745;
+}
+
+.notification-game_end {
+  border-left-color: #ffc107;
+}
+
+.notification-icon {
+  font-size: 24px;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.notification-content {
+  flex: 1;
+}
+
+.notification-message {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+
+.notification-time {
+  font-size: 0.85em;
+  color: #6c757d;
+}
+
+.notification-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #999;
+  cursor: pointer;
+  padding: 0;
+  margin: 0 0 0 10px;
+  line-height: 1;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.notification-close:hover {
+  color: #333;
+  background: none;
+}
+
+.notification-fade-out {
+  animation: fadeOut 0.3s ease-out;
+  opacity: 0;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(400px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+

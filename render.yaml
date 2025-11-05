@@ -1,0 +1,20 @@
+# Render deployment configuration
+services:
+  - type: web
+    name: caro-game-139002006
+    runtime: node
+    buildCommand: cd source/server && npm install
+    startCommand: cd source/server && npm start
+    envVars:
+      - key: DB_HOST
+        value: gateway01.ap-southeast-1.prod.aws.tidbcloud.com
+      - key: DB_PORT
+        value: 4000
+      - key: DB_USER
+        value: 47fVx2ravXVsuHK.root
+      - key: DB_PASSWORD
+        value: DFWHLkvoRfl56WIC
+      - key: DB_NAME
+        value: test
+      - key: NODE_ENV
+        value: production

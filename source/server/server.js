@@ -12,6 +12,9 @@ const io = new Server(server);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "..", "client")));
 
+// Store SSE connections by username
+const sseClients = new Map();
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   user: process.env.DB_USER,
@@ -21,6 +24,27 @@ const pool = mysql.createPool({
     rejectUnauthorized: true,
   },
 });
+
+// Tạo bảng match_history nếu chưa có
+(async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS match_history (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        player1 VARCHAR(255) NOT NULL,
+        player2 VARCHAR(255) NOT NULL,
+        winner VARCHAR(255),
+        board_size INT NOT NULL,
+        played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_player1 (player1),
+        INDEX idx_player2 (player2)
+      )
+    `);
+    console.log("Table match_history ready");
+  } catch (err) {
+    console.error("Error creating match_history table:", err);
+  }
+})();
 
 // Đăng ký
 app.post("/signup", async (req, res) => {
@@ -78,6 +102,71 @@ app.post("/login", async (req, res) => {
   }
 });
 
+// API: Lấy lịch sử đấu
+app.get("/history/:username", async (req, res) => {
+  const { username } = req.params;
+  
+  try {
+    const [rows] = await pool.query(
+      `SELECT * FROM match_history 
+       WHERE player1 = ? OR player2 = ? 
+       ORDER BY played_at DESC 
+       LIMIT 50`,
+      [username, username]
+    );
+    res.json({ success: true, history: rows });
+  } catch (err) {
+    console.error(err);
+    res.json({ success: false, message: "Lỗi server" });
+  }
+});
+
+// SSE endpoint for notifications
+app.get("/notifications/:username", (req, res) => {
+  const { username } = req.params;
+  
+  // Set headers for SSE
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  
+  // Send initial comment to establish connection
+  res.write(": connected\n\n");
+  
+  // Store client connection
+  sseClients.set(username, res);
+  console.log(`SSE client connected: ${username}`);
+  
+  // Send welcome notification
+  sendNotification(username, {
+    type: "info",
+    message: "Đã kết nối hệ thống thông báo",
+    timestamp: new Date().toISOString()
+  });
+  
+  // Handle client disconnect
+  req.on("close", () => {
+    sseClients.delete(username);
+    console.log(`SSE client disconnected: ${username}`);
+  });
+});
+
+// Helper function to send notification to a specific user
+function sendNotification(username, data) {
+  const client = sseClients.get(username);
+  if (client) {
+    client.write(`data: ${JSON.stringify(data)}\n\n`);
+  }
+}
+
+// Helper function to broadcast notification to all connected users
+function broadcastNotification(data) {
+  sseClients.forEach((client, username) => {
+    client.write(`data: ${JSON.stringify(data)}\n\n`);
+  });
+}
+
 let queue = {};
 let games = [];
 
@@ -120,6 +209,23 @@ io.on("connection", (socket) => {
         });
       });
 
+      // Send SSE notifications to both players
+      sendNotification(player1.playerName, {
+        type: "game_start",
+        message: `Đã tìm thấy đối thủ: ${player2.playerName}`,
+        opponent: player2.playerName,
+        symbol: "X",
+        timestamp: new Date().toISOString()
+      });
+      
+      sendNotification(player2.playerName, {
+        type: "game_start",
+        message: `Đã tìm thấy đối thủ: ${player1.playerName}`,
+        opponent: player1.playerName,
+        symbol: "O",
+        timestamp: new Date().toISOString()
+      });
+
       console.log(
         `Game started: ${gameId} between ${player1.playerName} and ${player2.playerName}`
       );
@@ -159,6 +265,25 @@ io.on("connection", (socket) => {
       const winnerName = game.players[symbol].playerName;
       const loserName = game.players[loser].playerName;
 
+      // Lưu lịch sử
+      await saveMatchHistory(game);
+      
+      // Send SSE notifications for game end
+      sendNotification(winnerName, {
+        type: "game_end",
+        message: `Chúc mừng! Bạn đã thắng ${loserName}`,
+        result: "win",
+        opponent: loserName,
+        timestamp: new Date().toISOString()
+      });
+      
+      sendNotification(loserName, {
+        type: "game_end",
+        message: `Bạn đã thua ${winnerName}`,
+        result: "lose",
+        opponent: winnerName,
+        timestamp: new Date().toISOString()
+      });
       
     } else if (isBoardFull(game.board)) {
       // Hòa
@@ -168,6 +293,21 @@ io.on("connection", (socket) => {
 
       const players = Object.values(game.players);
       const playerNames = players.map((p) => p.playerName);
+
+      // Lưu lịch sử (hòa)
+      await saveMatchHistory(game);
+
+      // Send SSE notifications for draw
+      playerNames.forEach(playerName => {
+        const opponent = playerNames.find(p => p !== playerName);
+        sendNotification(playerName, {
+          type: "game_end",
+          message: `Trận đấu hòa với ${opponent}`,
+          result: "draw",
+          opponent: opponent,
+          timestamp: new Date().toISOString()
+        });
+      });
 
     } else {
       game.turn = game.turn === "X" ? "O" : "X";
@@ -227,6 +367,25 @@ function checkWin(board, size, index, symbol) {
 
 function isBoardFull(board) {
   return board.every((cell) => cell !== "");
+}
+
+// Lưu lịch sử trận đấu
+async function saveMatchHistory(game) {
+  try {
+    const player1Name = game.players.X.playerName;
+    const player2Name = game.players.O.playerName;
+    const winner = game.winner; // "X", "O", hoặc null (hòa)
+    const winnerName = winner ? game.players[winner].playerName : null;
+    
+    await pool.query(
+      `INSERT INTO match_history (player1, player2, winner, board_size) 
+       VALUES (?, ?, ?, ?)`,
+      [player1Name, player2Name, winnerName, game.boardSize]
+    );
+    console.log(`Match history saved: ${player1Name} vs ${player2Name}`);
+  } catch (err) {
+    console.error("Error saving match history:", err);
+  }
 }
 
 const PORT = 3000;

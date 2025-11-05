@@ -7,6 +7,94 @@ let currentTurn = "X";
 let gameOver = false;
 let waitingInterval;
 window.currentUser = null; // Lưu tên user đã đăng nhập
+let eventSource = null; // SSE connection
+
+// Initialize SSE connection
+function connectSSE(username) {
+  if (eventSource) {
+    eventSource.close();
+  }
+  
+  eventSource = new EventSource(`/notifications/${username}`);
+  
+  eventSource.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      showNotification(data);
+    } catch (error) {
+      console.error("Error parsing SSE data:", error);
+    }
+  };
+  
+  eventSource.onerror = (error) => {
+    console.error("SSE error:", error);
+    // Reconnect after 5 seconds
+    setTimeout(() => {
+      if (window.currentUser) {
+        connectSSE(window.currentUser);
+      }
+    }, 5000);
+  };
+}
+
+// Show notification
+function showNotification(data) {
+  const notificationContainer = document.getElementById("notificationContainer");
+  
+  const notification = document.createElement("div");
+  notification.className = `notification notification-${data.type}`;
+  
+  let icon = "ℹ️";
+  if (data.type === "game_start") icon = "🎮";
+  else if (data.type === "game_end") {
+    if (data.result === "win") icon = "🎉";
+    else if (data.result === "lose") icon = "😢";
+    else if (data.result === "draw") icon = "🤝";
+  }
+  
+  notification.innerHTML = `
+    <div class="notification-icon">${icon}</div>
+    <div class="notification-content">
+      <div class="notification-message">${data.message}</div>
+      <div class="notification-time">${new Date(data.timestamp).toLocaleTimeString("vi-VN")}</div>
+    </div>
+    <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+  `;
+  
+  notificationContainer.appendChild(notification);
+  
+  // Auto remove after 5 seconds
+  setTimeout(() => {
+    notification.classList.add("notification-fade-out");
+    setTimeout(() => notification.remove(), 300);
+  }, 5000);
+  
+  // Play notification sound (optional)
+  playNotificationSound(data.type);
+}
+
+// Optional: Play notification sound
+function playNotificationSound(type) {
+  // You can add audio elements if needed
+  // For now, just use a beep
+  if (window.AudioContext || window.webkitAudioContext) {
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = type === "game_end" ? 800 : 600;
+    oscillator.type = "sine";
+    
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.3);
+  }
+}
 
 // LOGIN
 async function login() {
@@ -27,6 +115,7 @@ async function login() {
       alert("Đăng nhập thành công!");
       localStorage.setItem("username", username);
       updateUsernameDisplay();
+      connectSSE(username); // Connect to SSE
       showMenu();
     } else {
       alert("Đăng nhập thất bại: " + data.message);
@@ -93,6 +182,10 @@ function updateUsernameDisplay() {
 }
 
 function logout() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
   window.currentUser = null;
   localStorage.removeItem("username");
   alert("Bạn đã đăng xuất.");
@@ -203,6 +296,7 @@ function createBoard() {
 
 function backToMenu() {
   document.getElementById("game").classList.add("hidden");
+  document.getElementById("history").classList.add("hidden");
   showMenu();
   cancelJoin();
 }
@@ -212,6 +306,7 @@ window.addEventListener("DOMContentLoaded", () => {
   if (savedUsername) {
     window.currentUser = savedUsername;
     updateUsernameDisplay();
+    connectSSE(savedUsername); // Connect to SSE on page load
     showMenu();
   } else {
     showLogin();
@@ -223,4 +318,71 @@ function resetGameState() {
   gameId = "";
   currentTurn = "X";
   gameOver = false;
+}
+
+// Xem lịch sử đấu
+async function viewHistory() {
+  if (!window.currentUser) {
+    alert("Vui lòng đăng nhập!");
+    return;
+  }
+
+  try {
+    const res = await fetch(`/history/${window.currentUser}`);
+    const data = await res.json();
+
+    if (data.success) {
+      document.getElementById("menu").classList.add("hidden");
+      document.getElementById("history").classList.remove("hidden");
+      document.getElementById("historyUsername").textContent = window.currentUser;
+
+      const historyList = document.getElementById("historyList");
+      historyList.innerHTML = "";
+
+      if (data.history.length === 0) {
+        historyList.innerHTML = "<p style='text-align:center; color:#999;'>Chưa có trận đấu nào</p>";
+        return;
+      }
+
+      data.history.forEach((match) => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+
+        const isPlayer1 = match.player1 === window.currentUser;
+        const opponent = isPlayer1 ? match.player2 : match.player1;
+        
+        let result = "";
+        let resultClass = "";
+        
+        if (match.winner === null) {
+          result = "🤝 Hòa";
+          resultClass = "draw";
+        } else if (match.winner === window.currentUser) {
+          result = "🎉 Thắng";
+          resultClass = "win";
+        } else {
+          result = "😢 Thua";
+          resultClass = "lose";
+        }
+
+        div.classList.add(resultClass);
+
+        const time = new Date(match.played_at).toLocaleString("vi-VN");
+        
+        div.innerHTML = `
+          <strong>${result}</strong>
+          <div>Đối thủ: <strong>${opponent}</strong></div>
+          <div>Bàn cờ: ${match.board_size}×${match.board_size}</div>
+          <div class="time">${time}</div>
+        `;
+
+        historyList.appendChild(div);
+      });
+    } else {
+      alert("Không thể tải lịch sử: " + data.message);
+    }
+  } catch (error) {
+    console.error(error);
+    alert("Lỗi khi tải lịch sử!");
+  }
 }

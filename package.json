@@ -1,0 +1,16 @@
+{
+  "name": "caro-game-online",
+  "version": "1.0.0",
+  "description": "Online Caro/Gomoku Game",
+  "main": "source/server/server.js",
+  "scripts": {
+    "start": "cd source/server && node server.js",
+    "install-server": "cd source/server && npm install"
+  },
+  "keywords": ["caro", "gomoku", "game", "online"],
+  "author": "",
+  "license": "ISC",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

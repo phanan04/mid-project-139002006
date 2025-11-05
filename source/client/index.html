@@ -7,6 +7,9 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <!-- Notification Container -->
+    <div id="notificationContainer"></div>
+
     <!-- Form đăng nhập -->
     <div id="loginForm" class="card">
       <h2>Đăng nhập</h2>
@@ -45,6 +48,7 @@
         <option value="20">Bảng 20x20</option>
       </select>
       <button id="playBtn" onclick="joinGame()">Chơi</button>
+      <button onclick="viewHistory()">Xem lịch sử</button>
       <button onclick="logout()">Đăng xuất</button>
       <button onclick="cancelJoin()" id="cancelBtn" style="display: none">
         Hủy tìm trận
@@ -53,6 +57,13 @@
         id="waitingMessage"
         style="margin-top: 10px; font-weight: 600; color: #555"
       ></div>
+    </div>
+
+    <!-- Lịch sử đấu -->
+    <div id="history" class="card hidden">
+      <h2>Lịch sử đấu của <span id="historyUsername"></span></h2>
+      <div id="historyList"></div>
+      <button onclick="backToMenu()">Quay lại</button>
     </div>
 
     <!-- Game -->
