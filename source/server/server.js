@@ -14,6 +14,7 @@ app.use(express.static(path.join(__dirname, "..", "client")));
 
 // Store SSE connections by username
 const sseClients = new Map();
+let onlineCount = 0;
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
@@ -136,7 +137,15 @@ app.get("/notifications/:username", (req, res) => {
   
   // Store client connection
   sseClients.set(username, res);
-  console.log(`SSE client connected: ${username}`);
+  onlineCount++;
+  console.log(`SSE client connected: ${username}. Online: ${onlineCount}`);
+  
+  // Broadcast online count to all users
+  broadcastNotification({
+    type: "online_count",
+    count: onlineCount,
+    timestamp: new Date().toISOString()
+  });
   
   // Send welcome notification
   sendNotification(username, {
@@ -148,7 +157,15 @@ app.get("/notifications/:username", (req, res) => {
   // Handle client disconnect
   req.on("close", () => {
     sseClients.delete(username);
-    console.log(`SSE client disconnected: ${username}`);
+    onlineCount--;
+    console.log(`SSE client disconnected: ${username}. Online: ${onlineCount}`);
+    
+    // Broadcast online count to all users
+    broadcastNotification({
+      type: "online_count",
+      count: onlineCount,
+      timestamp: new Date().toISOString()
+    });
   });
 });
 
@@ -238,6 +255,30 @@ io.on("connection", (socket) => {
       queue[size] = queue[size].filter((s) => s !== socket);
     }
     socket.emit("cancelled");
+  });
+
+  // Chat
+  socket.on("chatMessage", ({ gameId, message }) => {
+    const game = games.find((g) => g.id === gameId);
+    if (!game) return;
+    const symbol = Object.entries(game.players).find(([s, p]) => p === socket)?.[0];
+    if (!symbol) return;
+    Object.values(game.players).forEach((p) => p.emit("chatMessage", {
+      sender: socket.playerName, symbol, message: message.trim()
+    }));
+  });
+
+  // Đầu hàng
+  socket.on("surrender", async ({ gameId }) => {
+    const game = games.find((g) => g.id === gameId);
+    if (!game || game.win) return;
+    const symbol = Object.entries(game.players).find(([s, p]) => p === socket)?.[0];
+    if (!symbol) return;
+    
+    game.win = true;
+    game.winner = symbol === "X" ? "O" : "X";
+    await saveMatchHistory(game);
+    updateGame(game);
   });
 
   socket.on("move", async ({ gameId, index }) => {

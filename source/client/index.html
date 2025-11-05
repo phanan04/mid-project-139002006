@@ -7,6 +7,11 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <!-- Online Counter -->
+    <div id="onlineCounter">
+      👥 Online: <span id="onlineCount">0</span>
+    </div>
+
     <!-- Notification Container -->
     <div id="notificationContainer"></div>
 
@@ -71,6 +76,17 @@
       <div id="info"></div>
       <div id="status"></div>
       <div id="board"></div>
+      
+      <button onclick="surrender()" style="background:#dc3545;margin-top:10px">🏳️ Đầu hàng</button>
+      
+      <div id="chatBox">
+        <div id="chatMessages"></div>
+        <div id="chatInput">
+          <input type="text" id="chatText" placeholder="Nhắn tin..." maxlength="100" onkeypress="if(event.key==='Enter') sendChat()" />
+          <button onclick="sendChat()">📤</button>
+        </div>
+      </div>
+
       <button id="backToMenuBtn" style="display: none" onclick="backToMenu()">
         Về menu
       </button>

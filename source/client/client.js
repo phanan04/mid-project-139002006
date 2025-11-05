@@ -39,6 +39,15 @@ function connectSSE(username) {
 
 // Show notification
 function showNotification(data) {
+  // Update online counter
+  if (data.type === "online_count") {
+    const onlineCountEl = document.getElementById("onlineCount");
+    if (onlineCountEl) {
+      onlineCountEl.textContent = data.count;
+    }
+    return;
+  }
+
   const notificationContainer = document.getElementById("notificationContainer");
   
   const notification = document.createElement("div");
@@ -274,7 +283,44 @@ socket.on("start", (data) => {
   createBoard();
   document.getElementById("status").textContent =
     currentTurn === symbol ? "Đến lượt bạn" : "Đến lượt đối thủ";
+  
+  // Clear chat
+  document.getElementById("chatMessages").innerHTML = "";
 });
+
+// Send chat message
+function sendChat() {
+  const input = document.getElementById("chatText");
+  const message = input.value.trim();
+  
+  if (!message || !gameId) return;
+  
+  socket.emit("chatMessage", { gameId, message });
+  input.value = "";
+}
+
+// Receive chat message
+socket.on("chatMessage", (data) => {
+  const chatMessages = document.getElementById("chatMessages");
+  const div = document.createElement("div");
+  
+  const isMe = data.sender === window.currentUser;
+  div.className = `chat-message ${isMe ? "chat-me" : "chat-opponent"}`;
+  
+  div.innerHTML = `
+    <div class="chat-sender">${data.sender} (${data.symbol})</div>
+    <div>${data.message}</div>
+  `;
+  
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+});
+
+// Đầu hàng
+function surrender() {
+  if (!confirm("Bạn chắc chắn muốn đầu hàng?")) return;
+  socket.emit("surrender", { gameId });
+}
 
 function createBoard() {
   const boardEl = document.getElementById("board");
